@@ -56,19 +56,45 @@ const AdminApp = (() => {
     trash: svg(`<path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6"/><path d="M10 11v6M14 11v6"/>`),
     sun: svg(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`),
     moon: svg(`<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>`),
+    building: svg(`<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M2 21h20"/><path d="M8 7h4M8 11h4M8 15h4"/>`),
+    adminUser: svg(`<circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 10.5-6"/><path d="M18 14l3 1.2v2.3c0 1.9-1.3 3.4-3 4-1.7-.6-3-2.1-3-4v-2.3z"/>`),
+    audit: svg(`<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M8 12h8M8 16h5"/>`),
+    crown: svg(`<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/><path d="M5 19h14"/>`),
+    badge: svg(`<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0M10 3v2h4V3"/>`),
+    eye: svg(`<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`),
+    globe: svg(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>`),
+    chevron: svg(`<path d="M6 9l6 6 6-6"/>`),
+    swap: svg(`<path d="M4 7h13l-3-3M20 17H7l3 3"/>`),
+    unlink: svg(`<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path d="M3 3l18 18"/>`),
+    pause: svg(`<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>`),
+    mail: svg(`<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>`),
+    copy: svg(`<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>`),
+    dot: svg(`<circle cx="12" cy="12" r="3"/>`),
   };
 
+  // perm: permissão necessária para ver o item no menu (o servidor valida sempre).
+  // separator: inicia um grupo visual no menu.
   const VIEWS = [
     { id: "dashboard", label: "Dashboard", title: "Controlo de acessos", icon: "dashboard" },
-    { id: "users", label: "Utilizadores", title: "Utilizadores", icon: "users" },
-    { id: "register", label: "Acessos RFID", title: "Registo RFID", icon: "rfid" },
-    { id: "cards", label: "Cartões", title: "Cartões RFID", icon: "card" },
-    { id: "rooms", label: "Salas e portas", title: "Salas e portas", icon: "door" },
-    { id: "devices", label: "Dispositivos IoT", title: "Dispositivos IoT", icon: "iot" },
-    { id: "permissions", label: "Permissões", title: "Permissões por sala", icon: "key" },
-    { id: "history", label: "Histórico", title: "Histórico de acessos", icon: "history" },
+    { id: "companies", label: "Empresas", title: "Empresas", icon: "building", perm: "companies.manage", superOnly: true },
+    { id: "users", label: "Utilizadores", title: "Utilizadores", icon: "users", perm: "users.manage", separator: true },
+    { id: "register", label: "Acessos RFID", title: "Registo RFID", icon: "rfid", perm: "register.cards" },
+    { id: "cards", label: "Cartões", title: "Cartões RFID", icon: "card", perm: "cards.manage" },
+    { id: "permissions", label: "Permissões", title: "Permissões por sala", icon: "key", perm: "permissions.manage" },
+    { id: "rooms", label: "Salas e portas", title: "Salas e portas", icon: "door", perm: ["rooms.manage", "door.open"], separator: true },
+    { id: "devices", label: "Dispositivos IoT", title: "Dispositivos IoT", icon: "iot", perm: "devices.manage" },
+    { id: "history", label: "Histórico", title: "Histórico de acessos", icon: "history", perm: "logs.view" },
+    { id: "admins", label: "Administradores", title: "Administradores", icon: "adminUser", perm: "admins.manage", separator: true },
+    { id: "audit", label: "Auditoria", title: "Auditoria", icon: "audit", perm: "audit.view" },
     { id: "settings", label: "Definições", title: "Definições", icon: "settings" },
+    { id: "account", label: "A minha conta", title: "A minha conta", icon: "adminUser", hidden: true },
   ];
+
+  function viewAllowed(view) {
+    if (!view.perm) return true;
+    if (view.superOnly && !AdminAuth.isSuper()) return false;
+    return [].concat(view.perm).some((p) => AdminAuth.can(p));
+  }
 
   // ============================================================
   // ESTADO
@@ -232,6 +258,8 @@ const AdminApp = (() => {
       rooms: Array.isArray(rooms) ? rooms.map((r) => (typeof r === "string" ? r : first(r.name, r.id))) : rooms ? String(rooms).split(",") : [],
       active: u.active !== undefined && u.active !== null ? flag(u.active, true) : statusRaw ? statusRaw === "active" : true,
       createdAt: first(u.createdAt, u.created_at, u.registeredAt),
+      companyId: first(u.companyId, u.company_id) ?? null,
+      companyName: first(u.companyName, u.company_name) ?? "",
       raw: u,
     };
   }
@@ -260,6 +288,10 @@ const AdminApp = (() => {
       doorId: first(r.doorId, r.door_id, r.id),
       description: first(r.description) ?? "",
       deviceCount: Array.isArray(r.devices) ? r.devices.length : first(r.deviceCount, r.devicesCount),
+      // null = área comum (gerida pela plataforma)
+      companyId: first(r.companyId, r.company_id) ?? null,
+      companyName: first(r.companyName, r.company_name) ?? "",
+      companyColor: first(r.companyColor, r.company_color) ?? "",
     };
   }
 
@@ -509,6 +541,7 @@ const AdminApp = (() => {
     root.innerHTML = `
       <p class="adm-subtitle" data-slot="updated">Dados do servidor · fuso ${esc(officeTz())}</p>
       <div class="adm-stats" data-slot="stats">${loadingHtml()}</div>
+      <div data-slot="companies"></div>
       <div data-slot="devices"></div>
       <div class="adm-section-head">
         <h2>Últimas tentativas de acesso</h2>
@@ -522,6 +555,7 @@ const AdminApp = (() => {
     const recentSlot = root.querySelector('[data-slot="recent"]');
     const cardsSlot = root.querySelector('[data-slot="cards"]');
     const updatedSlot = root.querySelector('[data-slot="updated"]');
+    ORG.mountDashboardCompanies(root.querySelector('[data-slot="companies"]'), ctx);
 
     const statCard = (label, value, icon, tone = "", view = "") => `
       <div class="adm-stat ${tone} ${view ? "adm-stat--link" : ""}" ${view ? `data-go="${view}" role="button" tabindex="0"` : ""}>
@@ -567,7 +601,8 @@ const AdminApp = (() => {
           </div>`;
       }
 
-      updatedSlot.textContent = `Atualizado às ${fmtTime(new Date())} · fuso ${officeTz()}`;
+      const scoped = ORG.currentScope() || (!AdminAuth.isSuper() && AdminAuth.current() && AdminAuth.current().companyName ? { name: AdminAuth.current().companyName } : null);
+      updatedSlot.textContent = `${scoped ? `${scoped.name} · ` : ""}Atualizado às ${fmtTime(new Date())} · fuso ${officeTz()}`;
 
       if (Array.isArray(data && data.recentCards)) {
         cardsSlot.innerHTML = `
@@ -663,6 +698,7 @@ const AdminApp = (() => {
       if (ctx.signal.aborted) return;
 
       const users = page.items.map(normalizeUser);
+      const showCompany = AdminAuth.isSuper() && !ORG.currentScope() && users.some((u) => u.companyName);
       if (!users.length) {
         slot.innerHTML = emptyHtml(state.q || state.status ? "Nenhum utilizador corresponde à pesquisa." : "Ainda não existem utilizadores registados.");
         return;
@@ -672,7 +708,7 @@ const AdminApp = (() => {
         <div class="adm-table-wrap">
           <table class="adm-table adm-table--click">
             <thead><tr>
-              <th>ID</th><th>Nome</th><th class="adm-hide-sm">Contacto</th><th>Cartões</th>
+              <th>ID</th><th>Nome</th>${showCompany ? `<th class="adm-hide-sm">Empresa</th>` : ""}<th class="adm-hide-sm">Contacto</th><th>Cartões</th>
               <th>Salas</th><th>Estado</th><th class="adm-hide-sm">Registo</th><th></th>
             </tr></thead>
             <tbody>
@@ -680,6 +716,7 @@ const AdminApp = (() => {
                 <tr data-index="${i}">
                   <td class="adm-mono">${esc(u.id)}</td>
                   <td class="adm-td-main">${esc(u.name)}</td>
+                  ${showCompany ? `<td class="adm-hide-sm">${esc(u.companyName || "—")}</td>` : ""}
                   <td class="adm-hide-sm">${esc(u.contact || "—")}</td>
                   <td>${esc(u.cardCount)}</td>
                   <td>${esc(u.rooms.join(", ") || "—")}</td>
@@ -1642,6 +1679,7 @@ const AdminApp = (() => {
     const roomsSlot = root.querySelector('[data-slot="rooms"]');
     const unassignedSlot = root.querySelector('[data-slot="unassigned"]');
     const expanded = new Set(); // salas com "Eventos recentes" aberto
+    let roomCompanies; // undefined = ainda não pedido; null = indisponível
     let devices = [];
     let rooms = [];
 
@@ -1684,14 +1722,29 @@ const AdminApp = (() => {
       } else if (!rooms.length) {
         roomsSlot.innerHTML = emptyHtml("Ainda não existem salas/portas. Crie a primeira com «Nova sala/porta».");
       } else {
-        roomsSlot.innerHTML = `<div class="adm-rooms">${rooms.map((r, i) => {
+        // Sem contexto de empresa (super administrador): salas agrupadas por empresa
+        const grouped = AdminAuth.isSuper() && !ORG.currentScope() && rooms.some((r) => r.companyId);
+        const groups = [];
+        if (grouped) {
+          const byCompany = new Map();
+          rooms.forEach((r) => {
+            const key = r.companyId ? String(r.companyId) : "";
+            if (!byCompany.has(key)) byCompany.set(key, { name: r.companyId ? (r.companyName || r.companyId) : "Áreas comuns", color: r.companyColor, common: !r.companyId, items: [] });
+            byCompany.get(key).items.push(r);
+          });
+          groups.push(...[...byCompany.values()].sort((a, b) => (a.common - b.common) || a.name.localeCompare(b.name, "pt")));
+        } else {
+          groups.push({ name: null, items: rooms });
+        }
+        const roomCard = (r) => {
+          const i = rooms.indexOf(r);
           const inRoom = devices.filter((d) => String(d.roomId) === String(r.id));
           const online = inRoom.filter((d) => d.online && d.active && d.approvalStatus === "approved").length;
           const readers = [...new Set(inRoom.flatMap((d) => (d.rfidCapable ? d.readers : [])))];
           return `
             <article class="adm-panel adm-room">
               <div class="adm-panel__head">
-                <div class="adm-room__title"><h2>${esc(r.name)}</h2><small class="adm-mono">${esc(r.id)}</small></div>
+                <div class="adm-room__title"><h2>${esc(r.name)}</h2><small class="adm-mono">${esc(r.id)}${!grouped && AdminAuth.isSuper() && !ORG.currentScope() && r.companyName ? ` · ${esc(r.companyName)}` : ""}</small></div>
                 <div class="adm-list__right">
                   <span class="adm-chip">${inRoom.length} dispositivo(s)</span>
                   ${inRoom.length ? statusPill(online > 0, `${online} online`, "Offline") : ""}
@@ -1707,7 +1760,12 @@ const AdminApp = (() => {
               </div>
               <div data-events="${esc(r.id)}" class="${expanded.has(String(r.id)) ? "" : "hidden"}"></div>
             </article>`;
-        }).join("")}</div>`;
+        };
+        roomsSlot.innerHTML = groups.map((g) => `
+          ${g.name ? `<div class="adm-section-head adm-group-head">${g.common
+            ? `<span class="adm-avatar adm-avatar--sm adm-avatar--globe">${ICON.globe}</span>`
+            : ORG.avatar(g.name, g.color, "sm")}<h2>${esc(g.name)}</h2><span class="adm-chip">${g.items.length} sala(s)</span></div>` : ""}
+          <div class="adm-rooms">${g.items.map(roomCard).join("")}</div>`).join("");
         expanded.forEach((id) => loadEvents(id));
       }
 
@@ -1722,26 +1780,45 @@ const AdminApp = (() => {
     }
 
     function roomDialog(room) {
+      // Lista de empresas para o super administrador (se o backend já a suportar)
+      if (AdminAuth.isSuper() && roomCompanies === undefined) {
+        roomCompanies = null;
+        AdminApi.listCompanies({ pageSize: 200 }, { signal: ctx.signal, retries: 0 })
+          .then((data) => { roomCompanies = toPage(data, "companies").items.map((c) => ({ id: first(c.id, c.companyId), name: first(c.name, c.id) })); })
+          .catch(() => { roomCompanies = null; })
+          .finally(() => { if (!ctx.signal.aborted) openRoomForm(room); });
+        return;
+      }
+      openRoomForm(room);
+    }
+
+    function openRoomForm(room) {
       formDialog({
         title: room ? "Editar sala/porta" : "Nova sala/porta",
         body: `
           <label class="adm-field"><span>Nome</span><input class="adm-input" name="name" maxlength="100" value="${esc(room ? room.name : "")}" required></label>
           <label class="adm-field"><span>Identificador</span><input class="adm-input adm-mono" name="id" maxlength="100" value="${esc(room ? room.id : "")}" placeholder="ex.: sala-reunioes" autocapitalize="off" spellcheck="false"></label>
           ${room ? `<p class="adm-hint">O identificador só pode ser alterado enquanto nenhum dispositivo ou permissão o usar.</p>` : `<p class="adm-hint">Minúsculas, números, «-», «_» ou «.». É usado pelos ESP32 e pelas permissões.</p>`}
-          <label class="adm-field"><span>Descrição (opcional)</span><input class="adm-input" name="description" maxlength="255" value="${esc(room ? room.description : "")}"></label>`,
+          <label class="adm-field"><span>Descrição (opcional)</span><input class="adm-input" name="description" maxlength="255" value="${esc(room ? room.description : "")}"></label>
+          ${AdminAuth.isSuper() && roomCompanies ? `<label class="adm-field"><span>Empresa</span><select class="adm-input" name="companyId">
+            <option value="">Área comum (plataforma)</option>
+            ${roomCompanies.map((c) => `<option value="${esc(c.id)}" ${String(c.id) === String(room ? room.companyId || "" : (ORG.currentScope() || {}).id || "") ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+          </select></label>
+          <p class="adm-hint">A empresa controla a porta: os seus administradores registam cartões e definem permissões nesta sala.</p>` : ""}`,
         onSubmit: async (form) => {
           const name = form.name.value.trim();
           const id = form.id.value.trim().toLowerCase();
           const description = form.description.value.trim();
           if (name.length < 2) throw new AdminApi.ApiError("Indique o nome da sala/porta.", { status: 422 });
           if (!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(id)) throw new AdminApi.ApiError("Identificador inválido (minúsculas, números, «-», «_» ou «.»).", { status: 422 });
+          const company = form.companyId ? { companyId: form.companyId.value || null } : {};
           if (room) {
-            const patch = { name, description };
+            const patch = { name, description, ...company };
             if (id !== String(room.id)) patch.newId = id;
             await AdminApi.updateRoom(room.id, patch);
             toast("Sala/porta atualizada.", "ok");
           } else {
-            await AdminApi.createRoom({ id, name, description });
+            await AdminApi.createRoom({ id, name, description, ...company });
             toast("Sala/porta criada.", "ok");
           }
           invalidateRefData();
@@ -2678,9 +2755,13 @@ const AdminApp = (() => {
           <dl class="adm-dialog__details">
             <dt>Administrador</dt><dd>${esc(admin.displayName || "—")}</dd>
             <dt>Utilizador</dt><dd>${esc(admin.username || "—")}</dd>
-            <dt>Permissões</dt><dd>${esc(admin.permissions ? admin.permissions.join(", ") || "—" : "definidas pelo servidor")}</dd>
+            <dt>Papel</dt><dd>${esc(admin.role && AdminOrg.ROLES[admin.role] ? AdminOrg.ROLES[admin.role].label : admin.role || "definido pelo servidor")}</dd>
+            <dt>Empresa</dt><dd>${esc(AdminAuth.isSuper() ? "Plataforma (todas)" : admin.companyName || admin.companyId || "—")}</dd>
           </dl>
-          <div class="adm-form__actions"><button type="button" class="adm-btn adm-btn--danger" data-action="logout">${ICON.logout}Terminar sessão</button></div>
+          <div class="adm-form__actions">
+            <button type="button" class="adm-btn adm-btn--ghost" data-action="account">${ICON.key}A minha conta</button>
+            <button type="button" class="adm-btn adm-btn--danger" data-action="logout">${ICON.logout}Terminar sessão</button>
+          </div>
         </section>
         <section class="adm-panel">
           <div class="adm-panel__head"><h2>Preferências deste ecrã</h2></div>
@@ -2704,6 +2785,7 @@ const AdminApp = (() => {
       </section>`;
 
     root.querySelector('[data-action="logout"]').addEventListener("click", () => lock("logout"));
+    root.querySelector('[data-action="account"]').addEventListener("click", () => go("account"));
     root.querySelector('[data-form="prefs"]').addEventListener("change", (e) => {
       AdminAuth.savePrefs({ [e.target.name]: e.target.name === "lockMinutes" ? Number(e.target.value) : e.target.value });
       AdminAuth.touch();
@@ -2726,6 +2808,9 @@ const AdminApp = (() => {
         ["GET", E.logsExport, () => AdminApi.exportLogs({ dateFrom: isoDayInTz(0), dateTo: isoDayInTz(0), tz: officeTz() })],
         ["GET", E.registerStatus, () => AdminApi.registerStatus("diagnostico")],
         ["GET", E.doorStatus, () => AdminApi.doorStatus({ deviceId: "diagnostico" })],
+        ["GET", E.companies, () => AdminApi.listCompanies({ pageSize: 1 })],
+        ["GET", E.admins, () => AdminApi.listAdmins({ pageSize: 1 })],
+        ["GET", E.audit, () => AdminApi.listAudit({ pageSize: 1 })],
       ];
       probeSlot.innerHTML = loadingHtml("A verificar…");
       const results = await Promise.all(checks.map(async ([method, path, fn]) => {
@@ -2750,7 +2835,21 @@ const AdminApp = (() => {
   // NAVEGAÇÃO INTERNA
   // ============================================================
 
+  // Módulo multi-empresa (empresas, administradores, auditoria) — js/adminOrg.js
+  const ORG = AdminOrg.create({
+    esc, h, ICON, first, flag, toPage, debounce, wait, loadingHtml, emptyHtml, showError, toast,
+    openDialog, closeDialog, confirmDialog, formDialog, withBusy, pagerHtml, statusPill,
+    fmtFull, fmtRelative, fmtDate, fmtDay, fmtTime, officeTz, errorText, isAbort,
+    normalizeRoom, normalizeDevice, loadRefData, invalidateRefData, PAGE_SIZE,
+    go: (...args) => go(...args),
+    reload: () => { if (currentView) go(currentView, currentParams); },
+    setTitle: (text) => { els.title.textContent = text; },
+    lock: (reason) => lock(reason),
+    unlockShell: () => unlockShell(),
+  });
+
   const RENDERERS = {
+    ...ORG.renderers,
     dashboard: renderDashboard,
     users: renderUsers,
     userDetail: renderUserDetail,
@@ -2765,7 +2864,8 @@ const AdminApp = (() => {
     settings: renderSettings,
   };
 
-  const NAV_PARENT = { userDetail: "users", deviceDetail: "devices", deviceForm: "devices" };
+  const NAV_PARENT = { userDetail: "users", deviceDetail: "devices", deviceForm: "devices", ...ORG.navParent };
+  let currentParams = {};
 
   function leaveView({ clear = false } = {}) {
     if (clear && els.view) els.view.replaceChildren(); // não deixa dados admin no DOM após terminar a sessão
@@ -2777,14 +2877,29 @@ const AdminApp = (() => {
   }
 
   function go(viewId, params = {}) {
+    // Conta com palavra-passe temporária: só "A minha conta" até a mudar
+    const admin = AdminAuth.current();
+    if (admin && admin.mustChangePassword && viewId !== "account") {
+      viewId = "account";
+      params = { forced: true };
+    }
+    const navId0 = NAV_PARENT[viewId] || viewId;
+    const meta0 = VIEWS.find((v) => v.id === navId0);
+    if (meta0 && !viewAllowed(meta0)) {
+      toast("A sua conta não tem acesso a esta área.", "error");
+      viewId = "dashboard";
+      params = {};
+    }
     leaveView();
     currentView = viewId;
+    currentParams = params;
     const navId = NAV_PARENT[viewId] || viewId;
     const meta = VIEWS.find((v) => v.id === navId);
 
     els.nav.querySelectorAll("[data-view]").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.view === navId));
     const detailName = (viewId === "userDetail" && params.user && params.user.name) || (viewId === "deviceDetail" && params.device && params.device.name);
-    els.title.textContent = detailName || (viewId === "deviceForm" ? (params.device ? "Editar dispositivo" : "Adicionar dispositivo") : meta.title);
+    const orgTitle = ORG.titles && ORG.titles[viewId] ? ORG.titles[viewId](params) : null;
+    els.title.textContent = detailName || orgTitle || (viewId === "deviceForm" ? (params.device ? "Editar dispositivo" : "Adicionar dispositivo") : meta.title);
 
     viewController = new AbortController();
     const signal = viewController.signal;
@@ -2816,6 +2931,7 @@ const AdminApp = (() => {
 
   function showLogin(message, tone = "info") {
     leaveView({ clear: true });
+    ORG.onSessionEnd();
     els.shell.classList.add("hidden");
     els.login.classList.remove("hidden");
     els.password.value = "";
@@ -2840,13 +2956,33 @@ const AdminApp = (() => {
     els.loginSubmit.textContent = busy ? label : "Entrar";
   }
 
+  // O menu depende das permissões da conta, por isso é reconstruído a cada sessão
+  function renderNav() {
+    els.nav.innerHTML = VIEWS.filter((v) => !v.hidden && viewAllowed(v)).map((v) => `
+      ${v.separator ? `<span class="adm-nav__sep" aria-hidden="true"></span>` : ""}
+      <button type="button" class="adm-nav__item" data-view="${v.id}" title="${esc(v.label)}">${ICON[v.icon]}<span>${esc(v.label)}</span></button>`).join("");
+  }
+
   function showShell() {
     const admin = AdminAuth.current();
     els.login.classList.add("hidden");
     els.shell.classList.remove("hidden");
     els.password.value = "";
     els.user.textContent = admin ? admin.displayName : "";
+    els.user.title = "A minha conta";
+    renderNav();
     AdminAuth.touch();
+    els.shell.classList.toggle("adm-shell--forced", Boolean(admin && admin.mustChangePassword));
+    ORG.onSessionStart().finally(() => {
+      if (els.shell.classList.contains("hidden")) return;
+      if (currentView === "dashboard") go("dashboard"); // mostra o resumo por empresa, se existir
+    });
+    go("dashboard");
+  }
+
+  // Depois de definir a palavra-passe obrigatória
+  function unlockShell() {
+    els.shell.classList.remove("adm-shell--forced");
     go("dashboard");
   }
 
@@ -2914,6 +3050,7 @@ const AdminApp = (() => {
     els.root.classList.add("hidden");
     els.password.value = "";
     els.username.value = "";
+    ORG.onSessionEnd();
     await AdminAuth.logout();
     if (reason === "logout") toast("Sessão terminada.", "ok");
     // O screensaver já tratou da navegação; nos outros casos devolve o controlo ao painel
@@ -2966,8 +3103,11 @@ const AdminApp = (() => {
       applyTheme(next);
     });
 
-    els.nav.innerHTML = VIEWS.map((v) => `
-      <button type="button" class="adm-nav__item" data-view="${v.id}" title="${esc(v.label)}">${ICON[v.icon]}<span>${esc(v.label)}</span></button>`).join("");
+    ORG.mountScope(document.getElementById("admin-scope"));
+    els.user.addEventListener("click", () => { if (AdminAuth.current()) go("account"); });
+    if (window.SMART_OFFICE_DEMO) {
+      els.title.insertAdjacentHTML("afterend", `<span class="adm-demo-chip" title="Dados fictícios em memória — nada é enviado ao servidor">DEMO</span>`);
+    }
 
     els.nav.addEventListener("click", (event) => {
       const btn = event.target.closest("[data-view]");

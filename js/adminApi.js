@@ -44,7 +44,17 @@ const AdminApi = (() => {
 
     doorOpen: "/api/door/open",
     doorStatus: "/api/door/status",
+
+    // Multi-empresa e administradores (Admin API v5)
+    companies: "/api/admin/companies",
+    admins: "/api/admin/admins",
+    roles: "/api/admin/roles",
+    audit: "/api/admin/audit",
+    myPassword: "/api/admin/me/password",
   };
+
+  // Rotas que nunca levam o contexto de empresa (sessão e lista global de empresas)
+  const UNSCOPED = new Set(["/api/admin/login", "/api/admin/session", "/api/admin/logout", "/api/admin/me/password", "/api/admin/roles"]);
 
   // Mensagens legíveis para códigos de erro devolvidos pelo Node-RED ({ success:false, error:"..." })
   const ERROR_MESSAGES = {
@@ -72,6 +82,18 @@ const AdminApi = (() => {
     schema_outdated: "A base de dados não foi atualizada: falta executar a migração SQL.",
     server_config: "Configuração do servidor incompleta.",
     validation_error: "Dados inválidos.",
+    company_exists: "Já existe uma empresa com esse identificador.",
+    company_not_found: "Empresa não encontrada.",
+    company_not_empty: "A empresa ainda tem salas, utilizadores ou administradores associados.",
+    company_suspended: "A empresa está suspensa.",
+    admin_exists: "Já existe um administrador com esse nome de utilizador.",
+    admin_not_found: "Administrador não encontrado.",
+    last_superadmin: "Não é possível remover ou rebaixar o último super administrador.",
+    cannot_modify_self: "Não pode suspender, eliminar ou rebaixar a sua própria conta.",
+    scope_violation: "Fora do âmbito da sua conta (empresa ou salas).",
+    permission_escalation: "Não pode atribuir permissões que a sua conta não tem.",
+    weak_password: "A palavra-passe não cumpre os requisitos mínimos.",
+    password_mismatch: "A palavra-passe atual está incorreta.",
   };
 
   // Códigos genéricos: a mensagem do servidor é mais útil do que a nossa
@@ -99,11 +121,22 @@ const AdminApi = (() => {
   // ============================================================
 
   let csrfToken = null;
+  let scope = { companyId: null }; // empresa em contexto (null = todas, só super administrador)
   let unauthorizedHandler = null;
   const inflight = new Map();
 
   function setCsrfToken(token) {
     csrfToken = token || null;
+  }
+
+  // O contexto de empresa vai como ?companyId= em todos os pedidos da área admin.
+  // O servidor tem de o validar contra a sessão (um admin de empresa só pode usar a sua).
+  function setScope(next) {
+    scope = { companyId: next && next.companyId ? String(next.companyId) : null };
+  }
+
+  function getScope() {
+    return { ...scope };
   }
 
   function onUnauthorized(handler) {
@@ -116,6 +149,9 @@ const AdminApi = (() => {
 
   function buildUrl(path, query) {
     const url = new URL(CONFIG.baseUrl + path);
+    if (scope.companyId && !UNSCOPED.has(path) && !(query && "companyId" in query)) {
+      url.searchParams.set("companyId", scope.companyId);
+    }
     if (query) {
       Object.entries(query).forEach(([key, value]) => {
         if (value === undefined || value === null || value === "") return;
@@ -309,6 +345,8 @@ const AdminApi = (() => {
     ENDPOINTS,
     ApiError,
     setCsrfToken,
+    setScope,
+    getScope,
     onUnauthorized,
     request,
 
@@ -352,6 +390,26 @@ const AdminApi = (() => {
     // Controlo remoto
     openDoor: (deviceId, duration) => post(ENDPOINTS.doorOpen, { deviceId, duration }, { dedupe: true }),
     doorStatus: (query, options) => get(ENDPOINTS.doorStatus, query, { retries: 0, ...options }),
+
+    // Empresas (inquilinos). companyId vazio na query = todas.
+    listCompanies: (query, options) => get(ENDPOINTS.companies, { companyId: "", ...query }, options),
+    getCompany: (id, options) => get(withId(ENDPOINTS.companies, id), { companyId: "" }, options),
+    createCompany: (payload) => post(ENDPOINTS.companies, payload),
+    updateCompany: (id, payload) => patch(withId(ENDPOINTS.companies, id), payload),
+    deleteCompany: (id) => del(withId(ENDPOINTS.companies, id)),
+
+    // Administradores
+    listRoles: (options) => get(ENDPOINTS.roles, null, options),
+    listAdmins: (query, options) => get(ENDPOINTS.admins, query, options),
+    createAdmin: (payload) => post(ENDPOINTS.admins, payload, { dedupe: false }),
+    updateAdmin: (id, payload) => patch(withId(ENDPOINTS.admins, id), payload),
+    deleteAdmin: (id) => del(withId(ENDPOINTS.admins, id)),
+    // action: reset-password | revoke-sessions
+    adminAction: (id, action) => post(`${withId(ENDPOINTS.admins, id)}/${encodeURIComponent(action)}`, {}, { dedupe: false }),
+    changeMyPassword: (currentPassword, newPassword) => post(ENDPOINTS.myPassword, { currentPassword, newPassword }, { dedupe: false }),
+
+    // Auditoria das ações administrativas
+    listAudit: (query, options) => get(ENDPOINTS.audit, query, options),
   };
 
 })();

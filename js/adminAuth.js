@@ -11,7 +11,8 @@ const AdminAuth = (() => {
   const SETTINGS_KEY = "smartOfficeAdminPrefs"; // só preferências não sensíveis
   const DEFAULT_LOCK_MINUTES = 3;
 
-  let admin = null;          // { username, displayName, permissions: [] }
+  // { id, username, displayName, role, companyId, companyName, roomIds, permissions: [] }
+  let admin = null;
   let lockTimer = null;
   let lockHandler = null;
   let expiredHandler = null;
@@ -47,11 +48,22 @@ const AdminAuth = (() => {
 
   function normalizeAdmin(data) {
     const source = (data && (data.admin || data.user)) || {};
+    const company = source.company && typeof source.company === "object" ? source.company : {};
+    const roomIds = source.roomIds || source.rooms;
     return {
+      id: source.id ?? null,
       username: source.username || "",
       displayName: source.displayName || source.name || source.username || "Administrador",
+      email: source.email || "",
       permissions: Array.isArray(source.permissions) ? source.permissions : null,
       role: source.role || null,
+      // null = plataforma (super administrador); caso contrário a empresa a que a conta pertence
+      companyId: source.companyId ?? company.id ?? null,
+      companyName: source.companyName || company.name || "",
+      companyColor: source.companyColor || company.color || "",
+      // null = todas as salas da empresa
+      roomIds: Array.isArray(roomIds) && roomIds.length ? roomIds.map(String) : null,
+      mustChangePassword: source.mustChangePassword === true || (data && data.mustChangePassword === true),
     };
   }
 
@@ -113,10 +125,24 @@ const AdminAuth = (() => {
     return admin;
   }
 
+  // Super administrador: conta da plataforma, sem empresa (ou com role explícito)
+  function isSuper() {
+    return Boolean(admin) && (admin.role === "superadmin" || (!admin.role && !admin.companyId && !admin.permissions));
+  }
+
+  function passwordChanged() {
+    if (admin) admin.mustChangePassword = false;
+  }
+
   // Sem lista de permissões no backend → a UI não esconde nada; o backend decide (403).
   function can(permission) {
     if (!admin) return false;
-    if (admin.role === "superadmin" || !admin.permissions) return true;
+    if (admin.role === "superadmin") return true;
+    if (!admin.permissions) {
+      // Papel conhecido sem lista explícita → permissões predefinidas do papel
+      const defaults = typeof AdminOrg !== "undefined" ? AdminOrg.rolePermissions(admin.role) : null;
+      return defaults ? defaults.includes(permission) : true;
+    }
     return admin.permissions.includes(permission) || admin.permissions.includes("*");
   }
 
@@ -160,6 +186,8 @@ const AdminAuth = (() => {
     checkSession,
     current,
     can,
+    isSuper,
+    passwordChanged,
     touch,
     onLock,
     onExpired,

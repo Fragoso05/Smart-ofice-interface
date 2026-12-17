@@ -12,9 +12,12 @@ css/admin.css         ← área administrativa
 js/dataProvider.js    ← Luz, A.C., Tomada, Timer (Node-RED local) e Clima (Open-Meteo)
 js/app.js             ← painel, screensaver, temporizadores, navegação
 js/adminApi.js        ← configuração central da API admin + pedidos HTTP (timeout, retry, CSRF)
-js/adminAuth.js       ← sessão admin (cookie HttpOnly) e bloqueio por inatividade
+js/adminAuth.js       ← sessão admin (cookie HttpOnly), papel/empresa da conta e bloqueio por inatividade
 js/admin.js           ← vistas: Dashboard, Utilizadores, Acessos RFID, Cartões, Salas e portas,
                         Dispositivos IoT, Permissões, Histórico, Definições
+js/adminOrg.js        ← multi-empresa: Empresas, Administradores (papéis, permissões, salas),
+                        Auditoria, A minha conta e seletor de contexto de empresa
+js/adminDemo.js       ← modo demonstração (?demo=1): servidor falso em memória, sem backend
 docs/ADMIN_API.md     ← endpoints usados, estado em produção e o que falta
 backend/              ← fluxos Node-RED, migração MySQL e bancada de testes (não publicado na Vercel)
 ```
@@ -37,6 +40,21 @@ backend/              ← fluxos Node-RED, migração MySQL e bancada de testes 
 Instalação do backend (migração SQL, CORS com PATCH, fluxos): [backend/README.md](backend/README.md).
 
 Ver [docs/ADMIN_API.md](docs/ADMIN_API.md) para o contrato completo, os requisitos de CORS/cookies e o esquema MySQL.
+
+## Multi-empresa e administradores
+
+* Cada **empresa** ocupa uma ou mais salas/portas; salas sem empresa são **áreas comuns**.
+* O **super administrador** cria empresas, atribui-lhes salas e escolhe o contexto de empresa
+  na barra superior (todas as vistas passam a mostrar só essa empresa).
+* Cada empresa tem a sua equipa: **Administrador da empresa**, **Operador / Receção** e
+  **Auditor**, com permissões ajustáveis e, opcionalmente, limitada a algumas salas.
+* Contas novas recebem uma palavra-passe temporária (mostrada uma vez) e têm de a mudar
+  no primeiro login. Todas as ações ficam na **Auditoria**.
+* O menu só mostra o que a conta pode fazer; o servidor valida sempre.
+
+Contrato da API e regras do servidor: [docs/ADMIN_API.md §8](docs/ADMIN_API.md).
+Para experimentar sem backend: `index.html?demo=1&admin=1` (contas `nico`, `maria.lopes`,
+`joao.tavares`, `rececao.techcv`; qualquer palavra-passe).
 
 ## Configuração
 

@@ -150,7 +150,8 @@
       <div class="adm-main">
         <header class="adm-topbar">
           <h1 id="admin-title" class="adm-topbar__title"></h1>
-          <span id="admin-user" class="adm-topbar__user"></span>
+          <button type="button" id="admin-scope" class="adm-scope" hidden></button>
+          <button type="button" id="admin-user" class="adm-topbar__user"></button>
           <button type="button" id="admin-theme" class="adm-icon-btn"></button>
           <button type="button" id="admin-logout" class="adm-icon-btn" aria-label="Terminar sessão" title="Terminar sessão"><span data-icon="logout"></span></button>
         </header>
@@ -164,9 +165,11 @@
     <div id="admin-toast" class="adm-toast" aria-live="polite"></div>
   </section>
 
+  <script src="js/adminDemo.js"></script>
   <script src="js/dataProvider.js"></script>
   <script src="js/adminApi.js"></script>
   <script src="js/adminAuth.js"></script>
+  <script src="js/adminOrg.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/app.js"></script>
 </body>

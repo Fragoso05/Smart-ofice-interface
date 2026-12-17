@@ -162,3 +162,96 @@ Os dispositivos existentes ficam `approved` e ativos, por isso nada deixa de fun
 * O UID de um cartão RC522/PN532 pode ser copiado. Para portas sensíveis, usar cartões com autenticação criptográfica (ex.: DESFire EV2/EV3).
 * As credenciais de dispositivo são geradas no servidor (`crypto.randomBytes`), guardadas apenas como SHA-256 e mostradas uma única vez. O painel nunca as gera.
 * O frontend nunca fala com o ESP32: painel → Node-RED → MySQL/ESP32.
+
+## 8. Multi-empresa e administradores — Admin API v5 (interface pronta, backend por fazer)
+
+A interface (`js/adminOrg.js`) já usa estes endpoints. Enquanto não existirem, as vistas
+novas mostram «Funcionalidade indisponível» e o seletor de empresa fica escondido; o resto
+do painel continua igual. Para ver tudo a funcionar sem backend: **`index.html?demo=1&admin=1`**
+(servidor falso em memória, `js/adminDemo.js`; `?demo=0` desliga).
+
+### 8.1 Modelo
+
+* **Empresa** (`access_companies`): `id` (slug), `name`, `nif`, `email`, `phone`, `color`,
+  `status` (`active|suspended`), `settings` JSON (`openFrom`, `openTo`, `days[1..7]`,
+  `enforceHours`, `allowDelegation`, `maxAdmins`, `alertEmail`).
+* **Sala** ganha `company_id` (NULL = área comum, gerida pela plataforma). Utilizadores ganham
+  `company_id` (deduzido da sala no registo RFID).
+* **Administrador** (`access_admins`): `username`, `name`, `email`, `contact`, `role`,
+  `company_id` (NULL só para `superadmin`), `room_ids` JSON (NULL = todas as salas da empresa),
+  `permissions` JSON (NULL = predefinições do papel), `status` (`active|suspended`),
+  `must_change_password`, `expires_at`, `last_login_at`, `created_by`, hash da palavra-passe.
+* **Auditoria**: reaproveitar `access_admin_audit` com `actor_id`, `company_id`, `action`,
+  `target_name`, `details`, `ip`.
+
+### 8.2 Papéis e permissões
+
+| Papel | Âmbito | Permissões predefinidas |
+|---|---|---|
+| `superadmin` | plataforma | todas |
+| `company_admin` | empresa | `admins.manage audit.view rooms.manage door.open users.manage cards.manage register.cards permissions.manage logs.view logs.export` |
+| `operator` | empresa | `door.open users.manage cards.manage register.cards logs.view` |
+| `viewer` | empresa | `logs.view logs.export audit.view` |
+
+`companies.manage` e `devices.manage` são só da plataforma. Regras que o servidor tem de impor
+(a UI já as respeita, mas não é a UI que decide):
+
+* um admin de empresa só vê/gere a sua empresa (`403 scope_violation`), nunca contas `superadmin`;
+* não pode atribuir permissões que não tem (`403 permission_escalation`);
+* ninguém suspende, elimina ou muda o papel da própria conta (`403 cannot_modify_self`);
+* nunca ficar sem super administrador ativo (`409 last_superadmin`);
+* `settings.allowDelegation=false` → admins da empresa não criam outros admins;
+* `settings.maxAdmins` limita o número de contas da empresa;
+* empresa suspensa → os seus admins não iniciam sessão (`403 company_suspended`) e os cartões
+  dos seus utilizadores são negados;
+* admin limitado a salas (`room_ids`) só vê essas salas, os seus utilizadores e eventos.
+
+### 8.3 Sessão
+
+`POST /api/admin/login` e `GET /api/admin/session` passam a devolver:
+
+```json
+{ "authenticated": true, "mustChangePassword": false,
+  "admin": { "id": 3, "username": "maria.lopes", "displayName": "Maria Lopes", "role": "company_admin",
+             "companyId": "noszona", "companyName": "Nos Zona Smart", "companyColor": "#0ea5e9",
+             "roomIds": null, "permissions": ["users.manage", "..."] } }
+```
+
+Com `mustChangePassword: true` a interface só deixa abrir «A minha conta» até
+`POST /api/admin/me/password { currentPassword, newPassword }` (mín. 10 caracteres, maiúsculas,
+minúsculas e números; `422 weak_password` / `password_mismatch`).
+
+### 8.4 Contexto de empresa
+
+Todos os pedidos da área admin levam `?companyId=<id>` quando há uma empresa em contexto
+(sempre, para contas de empresa). Sem parâmetro = todas (só super administrador).
+`companyId=platform` filtra o que pertence à plataforma (admins/auditoria).
+As rotas existentes (`/api/access/*`) têm de filtrar por este parâmetro **e** pela sessão.
+
+### 8.5 Endpoints novos
+
+| Método | Rota | Corpo / parâmetros | Resposta |
+|---|---|---|---|
+| GET | `/api/admin/companies` | `q, status, page, pageSize` | `companies[]` com `roomCount, deviceCount, devicesOnline, userCount, adminCount, entriesToday, deniedToday, settings`, `total` |
+| GET | `/api/admin/companies/:id` | — | `company` |
+| POST | `/api/admin/companies` | `id, name, nif, email, phone, color` | `201 company`; `409 company_exists` |
+| PATCH | `/api/admin/companies/:id` | campos acima, `status`, `settings{}` | `company` |
+| DELETE | `/api/admin/companies/:id` | — | `deleted`; `409 company_not_empty` |
+| PATCH | `/api/access/rooms/:id` | **`companyId`** (null = área comum) | ao mudar, remove permissões de utilizadores de outras empresas nessa sala |
+| POST | `/api/access/rooms` | **`companyId`** opcional | — |
+| GET | `/api/admin/admins` | `q, role, status (active\|invited\|suspended\|expired), companyId, id, page, pageSize` | `admins[]`, `total`, `summary{active, invited, suspended}` |
+| POST | `/api/admin/admins` | `username, name, email, contact, role, companyId, roomIds\|null, permissions\|null, expiresAt\|null` | `201 admin`, **`temporaryPassword`** (mostrada uma vez); `409 admin_exists` |
+| PATCH | `/api/admin/admins/:id` | mesmos campos (exceto `username`) ou `status` | `admin` |
+| DELETE | `/api/admin/admins/:id` | — | `deleted` |
+| POST | `/api/admin/admins/:id/reset-password` | — | `temporaryPassword`; termina as sessões e marca `must_change_password` |
+| POST | `/api/admin/admins/:id/revoke-sessions` | — | `revoked` |
+| POST | `/api/admin/me/password` | `currentPassword, newPassword` | `success` |
+| GET | `/api/admin/audit` | `q, category (admin\|company\|room\|user\|device\|door), adminId, companyId, dateFrom, dateTo, page, pageSize` | `events[]{timestamp, actorName, actorUsername, companyName, action, targetName, details, ip}`, `total` |
+
+Ações de auditoria usadas pela interface: `admin.login`, `admin.login_failed`, `admin.create`,
+`admin.update`, `admin.delete`, `admin.suspend`, `admin.reactivate`, `admin.reset_password`,
+`admin.revoke_sessions`, `admin.password_change`, `company.create|update|policy|suspend|reactivate|delete`,
+`room.create|update|assign|unassign`, `user.create|update|delete`, `card.revoke`,
+`permission.update`, `register.start`, `device.create|update|approve|delete`, `door.open`.
+
+**CORS:** nada de novo (os métodos já incluem `PATCH`/`DELETE`).
