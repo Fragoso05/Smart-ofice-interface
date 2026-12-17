@@ -1,4 +1,51 @@
 /* ============================================================
+   BASE (antes em style.css, removido com o painel de casa)
+   Layout de referência: display de 5" do Raspberry Pi (800x480)
+   ============================================================ */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden; /* sem scroll da página em kiosk; as vistas têm scroll próprio */
+  background: #000;
+  font-family: "Segoe UI", Roboto, -apple-system, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input, textarea, select { -webkit-user-select: text; user-select: text; }
+
+.screen { position: fixed; inset: 0; height: 100vh; width: 100vw; }
+
+.hidden { display: none !important; }
+
+.popup {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popup__card {
+  width: min(420px, 85vw);
+  border-radius: 20px;
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================================
    ÁREA ADMINISTRATIVA — controlo de acessos RFID
    Tema escuro (predefinido) e claro, com botão na barra superior.
    Referência: 800x480 (Raspberry Pi 5" DSI);
@@ -309,7 +356,6 @@ select.adm-input {
 .adm-nav__item span[data-icon] { display: flex; }
 .adm-nav__item:hover { color: var(--a-text); background: var(--a-surface); }
 .adm-nav__item.is-active { color: var(--a-text); background: var(--a-active); }
-.adm-nav__home { border: 1px solid var(--a-border); color: var(--a-text); }
 
 .adm-main {
   display: flex;
@@ -1028,7 +1074,6 @@ select.adm-input {
 
 /* Palavra-passe temporária: só a vista "A minha conta" está disponível */
 .adm-shell--forced .adm-nav__list,
-.adm-shell--forced .adm-nav__home,
 .adm-shell--forced .adm-scope { visibility: hidden; }
 
 /* ---------- Avatares, papéis, chips ---------- */
@@ -1094,6 +1139,157 @@ select.adm-input {
 
 .adm-group-head { justify-content: flex-start; }
 .adm-group-head .adm-chip { margin-left: auto; }
+
+/* ---------- Equipas por empresa (vista Administradores) ---------- */
+.adm-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.adm-summary__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--a-border-strong);
+  background: var(--a-surface);
+  color: var(--a-dim);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.adm-summary__item:disabled { cursor: default; opacity: 1; }
+.adm-summary__item strong { color: var(--a-text); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.adm-summary__item svg { width: 16px; height: 16px; }
+.adm-summary__item--ok svg { color: var(--a-ok); }
+.adm-summary__item--warn svg { color: var(--a-warn); }
+.adm-summary__item--fail svg { color: var(--a-fail); }
+.adm-summary__item.is-active { border-color: var(--a-text); background: var(--a-active); }
+.adm-summary__item:not(:disabled):hover { background: var(--a-surface-2); }
+
+.adm-team {
+  --c: var(--a-dim);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  border-radius: var(--a-radius);
+  border: 1px solid var(--a-border);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--c) 9%, transparent), transparent 40%),
+    var(--a-surface);
+}
+.adm-team + .adm-team { margin-top: 14px; }
+.adm-team::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--c);
+}
+.adm-team.is-suspended { opacity: 0.7; }
+
+.adm-team__head { display: flex; align-items: center; gap: 12px; }
+.adm-team__title { flex: 1; min-width: 0; }
+.adm-team__title h2 { margin: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-team__title small { color: var(--a-mute); font-size: 0.8rem; }
+.adm-team__actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.adm-team__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--a-dim);
+}
+.adm-team__label svg { width: 15px; height: 15px; }
+.adm-team__label > span { padding: 1px 8px; border-radius: 999px; background: var(--a-surface-2); color: var(--a-text); letter-spacing: 0; }
+.adm-team__label .adm-btn { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.adm-team__more { align-self: flex-start; }
+
+.adm-admin-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+.adm-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--a-border-strong);
+  background: var(--a-bg);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm-admin-card:hover { border-color: var(--a-text); }
+.adm-admin-card:active { transform: scale(0.98); }
+.adm-admin-card:focus-visible { outline: 2px solid var(--a-text); outline-offset: 2px; }
+.adm-admin-card.is-suspended,
+.adm-admin-card.is-expired { opacity: 0.6; }
+.adm-admin-card.is-invited { border-style: dashed; }
+.adm-admin-card__top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.adm-admin-card__name { display: flex; flex-direction: column; min-width: 0; }
+.adm-admin-card__name strong { font-size: 0.95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-admin-card__name small { color: var(--a-mute); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-admin-card__meta { display: flex; flex-wrap: wrap; gap: 5px; }
+.adm-admin-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--a-row-border);
+  font-size: 0.74rem;
+  color: var(--a-dim);
+}
+.adm-admin-card__foot span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.adm-admin-card__foot svg { width: 13px; height: 13px; }
+
+.adm-staff {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.adm-staff-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--a-border);
+  background: transparent;
+  color: var(--a-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.adm-staff-card:hover { background: var(--a-surface-2); }
+.adm-staff-card.is-inactive { opacity: 0.55; }
+.adm-staff-card .adm-avatar { border-radius: 50%; }
+.adm-staff-card__main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.adm-staff-card__main strong { font-size: 0.86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-staff-card__main small { font-size: 0.72rem; color: var(--a-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-staff-card__side { flex-shrink: 0; font-size: 0.78rem; color: var(--a-dim); }
+.adm-staff-card__side span { display: inline-flex; align-items: center; gap: 4px; }
+.adm-staff-card__side svg { width: 14px; height: 14px; }
+
+@media (max-width: 960px), (max-height: 560px) {
+  .adm-team { padding: 12px 12px 14px 14px; }
+  .adm-admin-cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .adm-staff { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
+  .adm-team__actions .adm-btn:not(.adm-btn--icon) { padding: 0 10px; }
+}
 
 /* ---------- Cartões de empresa ---------- */
 .adm-companies {
@@ -1434,7 +1630,6 @@ select.adm-input {
   .adm-nav__item { min-height: 32px !important; }
   .adm-nav__item svg { width: 20px !important; height: 20px !important; }
   .adm-nav__sep { margin: 1px 12px; }
-  .adm-nav__home { min-height: 38px !important; }
 }
 
 @media (max-width: 600px) {

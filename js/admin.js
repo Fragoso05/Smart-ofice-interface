@@ -84,7 +84,7 @@ const AdminApp = (() => {
     { id: "rooms", label: "Salas e portas", title: "Salas e portas", icon: "door", perm: ["rooms.manage", "door.open"], separator: true },
     { id: "devices", label: "Dispositivos IoT", title: "Dispositivos IoT", icon: "iot", perm: "devices.manage" },
     { id: "history", label: "Histórico", title: "Histórico de acessos", icon: "history", perm: "logs.view" },
-    { id: "admins", label: "Administradores", title: "Administradores", icon: "adminUser", perm: "admins.manage", separator: true },
+    { id: "admins", label: "Administradores", title: "Administradores e equipas", icon: "adminUser", perm: "admins.manage", separator: true },
     { id: "audit", label: "Auditoria", title: "Auditoria", icon: "audit", perm: "audit.view" },
     { id: "settings", label: "Definições", title: "Definições", icon: "settings" },
     { id: "account", label: "A minha conta", title: "A minha conta", icon: "adminUser", hidden: true },
@@ -101,7 +101,6 @@ const AdminApp = (() => {
   // ============================================================
 
   let isOpen = false;
-  let exitHandler = null;
   let currentView = null;
   let viewController = null;
   let viewCleanups = [];
@@ -2840,7 +2839,7 @@ const AdminApp = (() => {
     esc, h, ICON, first, flag, toPage, debounce, wait, loadingHtml, emptyHtml, showError, toast,
     openDialog, closeDialog, confirmDialog, formDialog, withBusy, pagerHtml, statusPill,
     fmtFull, fmtRelative, fmtDate, fmtDay, fmtTime, officeTz, errorText, isAbort,
-    normalizeRoom, normalizeDevice, loadRefData, invalidateRefData, PAGE_SIZE,
+    normalizeRoom, normalizeDevice, normalizeUser, loadRefData, invalidateRefData, PAGE_SIZE,
     go: (...args) => go(...args),
     reload: () => { if (currentView) go(currentView, currentParams); },
     setTitle: (text) => { els.title.textContent = text; },
@@ -3012,8 +3011,8 @@ const AdminApp = (() => {
   // ABRIR / FECHAR / BLOQUEAR
   // ============================================================
 
-  async function open({ onExit } = {}) {
-    exitHandler = onExit || null;
+  // A aplicação abre diretamente aqui (index.html chama AdminApp.open()).
+  async function open() {
     isOpen = true;
     els.root.classList.remove("hidden");
     els.shell.classList.add("hidden");
@@ -3023,38 +3022,22 @@ const AdminApp = (() => {
 
     try {
       const admin = await AdminAuth.checkSession();
-      if (!isOpen) return;
       if (admin) return showShell();
       showLogin();
     } catch (error) {
-      if (!isOpen) return;
       showLogin(`Servidor indisponível: ${error.message}`, "error");
     }
   }
 
-  // Volta ao Smart Office sem terminar a sessão
-  function close() {
-    if (!isOpen) return;
-    leaveView();
-    isOpen = false;
-    els.root.classList.add("hidden");
-    els.password.value = "";
-    if (exitHandler) exitHandler("back");
-  }
-
-  // Termina a sessão e fecha (logout manual, inatividade, screensaver, sessão expirada)
+  // Termina a sessão e volta ao ecrã de login (logout manual, inatividade, sessão revogada)
   async function lock(reason) {
-    const wasOpen = isOpen;
     leaveView({ clear: true });
-    isOpen = false;
-    els.root.classList.add("hidden");
     els.password.value = "";
-    els.username.value = "";
+    if (reason !== "inactivity") els.username.value = "";
     ORG.onSessionEnd();
     await AdminAuth.logout();
-    if (reason === "logout") toast("Sessão terminada.", "ok");
-    // O screensaver já tratou da navegação; nos outros casos devolve o controlo ao painel
-    if (wasOpen && reason !== "screensaver" && exitHandler) exitHandler(reason);
+    const message = reason === "inactivity" ? "Sessão terminada por inatividade." : reason === "logout" ? "Sessão terminada." : "";
+    showLogin(message, "info");
   }
 
   // ============================================================
@@ -3115,8 +3098,6 @@ const AdminApp = (() => {
     });
 
     els.loginForm.addEventListener("submit", handleLoginSubmit);
-    document.getElementById("admin-login-back").addEventListener("click", close);
-    document.getElementById("admin-home").addEventListener("click", close);
     document.getElementById("admin-logout").addEventListener("click", () => lock("logout"));
 
     // Qualquer interação dentro da área admin adia o bloqueio automático
@@ -3124,7 +3105,9 @@ const AdminApp = (() => {
       els.root.addEventListener(evt, () => AdminAuth.touch(), { passive: true }));
 
     AdminAuth.onLock(() => {
-      if (isOpen) lock("inactivity");
+      // Com sessão aberta termina-a; no ecrã de login só limpa a palavra-passe escrita
+      if (!els.shell.classList.contains("hidden")) lock("inactivity");
+      else els.password.value = "";
     });
 
     AdminAuth.onExpired(() => {
@@ -3136,7 +3119,6 @@ const AdminApp = (() => {
 
   return {
     open,
-    close,
     lock,
     isOpen: () => isOpen,
   };

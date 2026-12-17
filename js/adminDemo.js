@@ -829,11 +829,6 @@
     return new Response(`Cannot ${method} ${url.pathname}`, { status: 404, headers: { "Content-Type": "text/html" } });
   };
 
-  // Atalho: ?demo=1&admin=1 abre logo a área administrativa
-  if (params.get("admin") === "1") {
-    window.addEventListener("load", () => setTimeout(() => { if (typeof openAdminArea === "function") openAdminArea(); }, 300));
-  }
-
   // Dica de contas no ecrã de login
   window.addEventListener("DOMContentLoaded", () => {
     const card = document.getElementById("admin-login-form");

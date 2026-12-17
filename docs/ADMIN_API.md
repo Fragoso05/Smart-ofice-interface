@@ -167,7 +167,7 @@ Os dispositivos existentes ficam `approved` e ativos, por isso nada deixa de fun
 
 A interface (`js/adminOrg.js`) já usa estes endpoints. Enquanto não existirem, as vistas
 novas mostram «Funcionalidade indisponível» e o seletor de empresa fica escondido; o resto
-do painel continua igual. Para ver tudo a funcionar sem backend: **`index.html?demo=1&admin=1`**
+do painel continua igual. Para ver tudo a funcionar sem backend: **`index.html?demo=1`**
 (servidor falso em memória, `js/adminDemo.js`; `?demo=0` desliga).
 
 ### 8.1 Modelo

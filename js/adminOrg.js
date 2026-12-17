@@ -165,7 +165,7 @@ const AdminOrg = (() => {
     const {
       esc, h, ICON, first, flag, toPage, debounce, loadingHtml, emptyHtml, showError, toast,
       openDialog, closeDialog, confirmDialog, formDialog, withBusy, pagerHtml, statusPill,
-      fmtFull, fmtRelative, fmtDate, errorText, normalizeRoom, normalizeDevice, invalidateRefData,
+      fmtFull, fmtRelative, fmtDate, errorText, isAbort, normalizeRoom, normalizeDevice, invalidateRefData,
       PAGE_SIZE,
     } = kit;
     const go = (...args) => kit.go(...args);
@@ -982,117 +982,256 @@ const AdminOrg = (() => {
     }
 
     // ============================================================
-    // VISTA: ADMINISTRADORES
+    // VISTA: ADMINISTRADORES (equipas por empresa)
+    //   Para cada empresa: cartões dos administradores e os funcionários
+    //   (utilizadores com cartão) registados nela.
     // ============================================================
 
+    const STAFF_PREVIEW = 8;
+
     async function renderAdmins(root, ctx) {
-      const state = { q: "", role: "", status: "", companyId: ctx.params.companyId || "", page: 1 };
+      const state = { q: "", role: "", status: "", companyId: ctx.params.companyId || "" };
       const showCompanyFilter = isSuper() && !scopeCompany;
+      const canSeeStaff = can("users.manage");
+      const expanded = new Set(); // empresas com a lista completa de funcionários aberta
+
       root.innerHTML = `
-        <div class="adm-stats adm-stats--4" data-slot="stats"></div>
+        <div class="adm-summary" data-slot="stats"></div>
         <div class="adm-toolbar">
-          <input type="search" class="adm-input adm-toolbar__grow" placeholder="Pesquisar por nome, utilizador ou email…" data-field="q" maxlength="80">
+          <input type="search" class="adm-input adm-toolbar__grow" placeholder="Pesquisar administrador ou funcionário…" data-field="q" maxlength="80">
           <select class="adm-input" data-field="role">
             <option value="">Todos os papéis</option>
             ${ROLE_ORDER.filter((r) => isSuper() || r !== "superadmin").map((r) => `<option value="${r}">${esc(ROLES[r].label)}</option>`).join("")}
           </select>
-          ${showCompanyFilter ? `<select class="adm-input" data-field="companyId"><option value="">Todas as empresas</option><option value="platform">Plataforma</option></select>` : ""}
           <select class="adm-input" data-field="status">
             <option value="">Todos os estados</option>
             ${Object.entries(ADMIN_STATUS).map(([k, [label]]) => `<option value="${k}">${esc(label)}</option>`).join("")}
           </select>
+          ${showCompanyFilter ? `<select class="adm-input" data-field="companyId"><option value="">Todas as empresas</option></select>` : ""}
           <button type="button" class="adm-btn adm-btn--primary" data-action="new">${ICON.plus}Novo administrador</button>
         </div>
-        <div data-slot="results">${loadingHtml()}</div>`;
+        <div data-slot="groups">${loadingHtml()}</div>`;
 
       const statsSlot = root.querySelector('[data-slot="stats"]');
-      const slot = root.querySelector('[data-slot="results"]');
-      let shown = [];
-
-      if (showCompanyFilter) {
-        AdminApi.listCompanies({ pageSize: 200 }, { signal: ctx.signal }).then((data) => {
-          const select = root.querySelector('[data-field="companyId"]');
-          toPage(data, "companies").items.map(normalizeCompany).forEach((c) => {
-            select.insertAdjacentHTML("beforeend", `<option value="${esc(c.id)}" ${String(c.id) === state.companyId ? "selected" : ""}>${esc(c.name)}</option>`);
-          });
-        }).catch(() => {});
-      }
+      const slot = root.querySelector('[data-slot="groups"]');
+      let admins = [];
+      let users = [];
+      let companies = [];
+      let groups = [];
 
       async function load() {
         slot.innerHTML = loadingHtml();
-        let page;
+        let adminData;
+        let userData = null;
+        let companyData = null;
         try {
-          const query = { q: state.q, role: state.role, status: state.status, page: state.page, pageSize: PAGE_SIZE };
-          if (state.companyId) query.companyId = state.companyId;
-          page = toPage(await AdminApi.listAdmins(query, { signal: ctx.signal }), "admins");
+          [adminData, userData, companyData] = await Promise.all([
+            AdminApi.listAdmins({ pageSize: 500 }, { signal: ctx.signal }),
+            canSeeStaff ? AdminApi.listUsers({ pageSize: 500 }, { signal: ctx.signal }).catch((e) => (isAbort(e) ? Promise.reject(e) : null)) : null,
+            AdminApi.listCompanies({ pageSize: 200 }, { signal: ctx.signal, retries: 0 }).catch((e) => (isAbort(e) ? Promise.reject(e) : null)),
+          ]);
         } catch (error) {
           if (!ctx.signal.aborted) { statsSlot.innerHTML = ""; showError(slot, error, load); }
           return;
         }
         if (ctx.signal.aborted) return;
-        shown = page.items.map(normalizeAdmin);
 
-        const summary = page.summary || null;
-        const count = (key) => summary && summary[key] !== undefined ? summary[key] : shown.filter((a) => a.status === key).length;
-        const stat = (label, value, icon, tone, filter) => `
-          <div class="adm-stat adm-stat--link ${tone}" data-status-filter="${filter}" role="button" tabindex="0">
-            <div class="adm-stat__head"><span>${esc(label)}</span>${ICON[icon]}</div>
-            <div class="adm-stat__value">${esc(value)}</div></div>`;
+        admins = toPage(adminData, "admins").items.map(normalizeAdmin);
+        users = userData ? toPage(userData, "users").items.map(kit.normalizeUser) : [];
+        companies = companyData ? toPage(companyData, "companies").items.map(normalizeCompany) : [];
+        if (!isSuper()) {
+          const mine = me();
+          companies = companies.filter((c) => String(c.id) === String(mine.companyId));
+          if (!companies.length && mine.companyId) companies = [normalizeCompany({ id: mine.companyId, name: mine.companyName, color: mine.companyColor })];
+        } else if (scopeCompany) {
+          companies = companies.filter((c) => String(c.id) === String(scopeCompany.id));
+        }
+
+        if (showCompanyFilter) {
+          const select = root.querySelector('[data-field="companyId"]');
+          select.innerHTML = `<option value="">Todas as empresas</option><option value="platform">Plataforma</option>${companies.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}`;
+          select.value = state.companyId;
+        }
+
+        buildGroups();
+        renderStats();
+        renderGroups();
+      }
+
+      // Agrupa administradores e funcionários por empresa
+      function buildGroups() {
+        const byId = new Map();
+        const ensure = (id, meta) => {
+          const key = id ? String(id) : "";
+          if (!byId.has(key)) byId.set(key, { id: key, admins: [], staff: [], ...meta });
+          return byId.get(key);
+        };
+        if (isSuper() && !scopeCompany) ensure("", { name: "Plataforma", platform: true, color: "" });
+        companies.forEach((c) => ensure(c.id, { name: c.name, color: c.color, company: c }));
+        admins.forEach((a) => {
+          if (!a.companyId && !isSuper()) return;
+          const g = byId.get(a.companyId ? String(a.companyId) : "") || ensure(a.companyId, { name: a.companyName || a.companyId, color: a.companyColor, company: null });
+          g.admins.push(a);
+        });
+        users.forEach((u) => {
+          const key = u.companyId ? String(u.companyId) : (isSuper() ? "" : String(me().companyId || ""));
+          const g = byId.get(key) || ensure(key, { name: u.companyName || key || "Sem empresa", color: "", company: null });
+          g.staff.push(u);
+        });
+        groups = [...byId.values()].sort((a, b) => (b.platform ? 1 : 0) - (a.platform ? 1 : 0) || a.name.localeCompare(b.name, "pt"));
+      }
+
+      function renderStats() {
+        const count = (key) => admins.filter((a) => a.status === key).length;
+        const chip = (label, value, icon, tone, filter) => `
+          <button type="button" class="adm-summary__item adm-summary__item--${tone} ${state.status === filter && filter ? "is-active" : ""}" ${filter ? `data-status-filter="${filter}"` : "disabled"}>
+            ${ICON[icon]}<strong>${esc(value)}</strong><span>${esc(label)}</span></button>`;
         statsSlot.innerHTML =
-          stat("Ativos", count("active"), "ok", "adm-stat--ok", "active") +
-          stat("Convites pendentes", count("invited"), "mail", "adm-stat--warn", "invited") +
-          stat("Suspensos", count("suspended"), "pause", "adm-stat--danger", "suspended") +
-          stat("Total", page.total ?? shown.length, "adminUser", "", "");
+          chip("ativos", count("active"), "adminUser", "ok", "active") +
+          chip("convites pendentes", count("invited"), "mail", "warn", "invited") +
+          chip("suspensos", count("suspended"), "pause", "fail", "suspended") +
+          (canSeeStaff ? chip("funcionários", users.filter((u) => u.active).length, "users", "off", "") : "");
+      }
 
-        if (!shown.length) {
-          slot.innerHTML = emptyHtml(state.q || state.role || state.status || state.companyId ? "Nenhum administrador corresponde aos filtros." : "Ainda não existem administradores.");
+      const adminMatches = (a) =>
+        (!state.role || a.role === state.role) &&
+        (!state.status || a.status === state.status) &&
+        (!state.q || [a.name, a.username, a.email].some((t) => String(t || "").toLowerCase().includes(state.q.toLowerCase())));
+      const staffMatches = (u) =>
+        !state.role && !state.status &&
+        (!state.q || [u.name, u.contact, ...(u.rooms || [])].some((t) => String(t || "").toLowerCase().includes(state.q.toLowerCase())));
+
+      function adminCard(a, gi, ai) {
+        const self = String(a.id) === String(me().id);
+        return `
+          <article class="adm-admin-card ${a.status !== "active" ? `is-${a.status}` : ""}" data-admin="${gi}:${ai}" role="button" tabindex="0">
+            <div class="adm-admin-card__top">
+              ${avatar(a.name, a.companyColor || groups[gi].color, "")}
+              <div class="adm-admin-card__name"><strong>${esc(a.name)}</strong><small>@${esc(a.username)}${self ? " · você" : ""}</small></div>
+            </div>
+            <div class="adm-admin-card__meta">${rolePill(a.role)}${a.status !== "active" ? tonePill(ADMIN_STATUS, a.status) : ""}${isCustomized(a) ? `<span class="adm-chip">Personalizado</span>` : ""}</div>
+            <div class="adm-admin-card__foot">
+              <span>${ICON.door}${a.role === "superadmin" ? "Toda a plataforma" : a.roomIds ? `${a.roomIds.length} sala(s)` : "Todas as salas"}</span>
+              <span>${ICON.clock}${esc(a.lastLoginAt ? fmtRelative(a.lastLoginAt) : "Nunca entrou")}</span>
+            </div>
+          </article>`;
+      }
+
+      function staffCard(u, gi, ui, color) {
+        return `
+          <button type="button" class="adm-staff-card ${u.active ? "" : "is-inactive"}" data-user="${gi}:${ui}">
+            ${avatar(u.name, color, "sm")}
+            <span class="adm-staff-card__main"><strong>${esc(u.name)}</strong><small>${esc(u.rooms && u.rooms.length ? u.rooms.slice(0, 2).join(", ") + (u.rooms.length > 2 ? ` +${u.rooms.length - 2}` : "") : u.contact || "Sem salas")}</small></span>
+            <span class="adm-staff-card__side">${u.active ? `<span title="Cartões">${ICON.card}${u.cardCount}</span>` : `<span class="adm-pill adm-pill--off">Inativo</span>`}</span>
+          </button>`;
+      }
+
+      function renderGroups() {
+        const filtering = Boolean(state.q || state.role || state.status);
+        const visible = groups
+          .map((g, gi) => ({ g, gi, admins: g.admins.filter(adminMatches), staff: g.staff.filter(staffMatches) }))
+          .filter(({ g, admins: a, staff: s }) =>
+            (!state.companyId || (state.companyId === "platform" ? g.platform : g.id === state.companyId)) &&
+            (!filtering || a.length || s.length));
+
+        if (!visible.length) {
+          slot.innerHTML = emptyHtml(filtering ? "Nenhum administrador ou funcionário corresponde à pesquisa." : "Ainda não existem administradores.");
           return;
         }
-        const myId = me().id;
-        slot.innerHTML = `
-          <div class="adm-table-wrap">
-            <table class="adm-table adm-table--click">
-              <thead><tr><th>Administrador</th><th>Papel</th><th class="adm-hide-sm">Empresa</th><th class="adm-hide-md">Âmbito</th><th>Estado</th><th class="adm-hide-sm">Último acesso</th></tr></thead>
-              <tbody>${shown.map((a, i) => `
-                <tr data-index="${i}">
-                  <td><div class="adm-person">${avatar(a.name, a.companyColor, "sm")}<div><span class="adm-td-main">${esc(a.name)}${String(a.id) === String(myId) ? ` <span class="adm-chip adm-chip--you">Você</span>` : ""}</span><small>@${esc(a.username)}</small></div></div></td>
-                  <td>${rolePill(a.role)}${isCustomized(a) ? `<small class="adm-custom">personalizado</small>` : ""}</td>
-                  <td class="adm-hide-sm">${companyChip(a)}</td>
-                  <td class="adm-hide-md">${a.role === "superadmin" ? "Toda a plataforma" : a.roomIds ? `${a.roomIds.length} sala(s)` : "Todas as salas"}</td>
-                  <td>${tonePill(ADMIN_STATUS, a.status)}</td>
-                  <td class="adm-hide-sm">${esc(a.lastLoginAt ? fmtRelative(a.lastLoginAt) : "Nunca")}</td>
-                </tr>`).join("")}
-              </tbody>
-            </table>
-          </div>
-          ${pagerHtml(state.page, page.total, shown.length)}`;
+
+        slot.innerHTML = visible.map(({ g, gi, admins: list, staff }) => {
+          const color = g.platform ? "" : safeColor(g.color, g.name);
+          const open = expanded.has(g.id) || filtering;
+          const shownStaff = open ? staff : staff.slice(0, STAFF_PREVIEW);
+          const suspended = g.company && g.company.status !== "active";
+          const canAdd = !g.platform || isSuper();
+          return `
+            <section class="adm-team ${suspended ? "is-suspended" : ""}" ${color ? `style="--c:${esc(color)}"` : ""}>
+              <header class="adm-team__head">
+                ${g.platform ? `<span class="adm-avatar adm-avatar--lg adm-avatar--globe">${ICON.shield}</span>` : avatar(g.name, color, "lg")}
+                <div class="adm-team__title">
+                  <h2>${esc(g.name)} ${suspended ? tonePill(COMPANY_STATUS, g.company.status) : ""}</h2>
+                  <small>${g.admins.length} administrador(es)${g.platform ? " da plataforma" : canSeeStaff ? ` · ${g.staff.length} funcionário(s)` : ""}</small>
+                </div>
+                <div class="adm-team__actions">
+                  ${canAdd ? `<button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" data-add="${gi}">${ICON.plus}Administrador</button>` : ""}
+                  ${g.company && isSuper() ? `<button type="button" class="adm-btn adm-btn--ghost adm-btn--sm adm-btn--icon" data-company="${gi}" title="Detalhes da empresa" aria-label="Detalhes da empresa">${ICON.building}</button>` : ""}
+                </div>
+              </header>
+
+              <h3 class="adm-team__label">${ICON.adminUser}Administradores</h3>
+              ${list.length
+                ? `<div class="adm-admin-cards">${list.map((a) => adminCard(a, gi, g.admins.indexOf(a))).join("")}</div>`
+                : `<p class="adm-hint">${filtering ? "Nenhum administrador corresponde." : "Ainda sem administradores — adicione o responsável."}</p>`}
+
+              ${!g.platform && canSeeStaff ? `
+                <h3 class="adm-team__label">${ICON.users}Funcionários registados <span>${staff.length}</span>
+                  ${can("register.cards") && !suspended ? `<button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" data-register="${gi}">${ICON.rfid}Registar</button>` : ""}
+                </h3>
+                ${staff.length
+                  ? `<div class="adm-staff">${shownStaff.map((u) => staffCard(u, gi, g.staff.indexOf(u), color)).join("")}</div>
+                     ${!filtering && staff.length > STAFF_PREVIEW ? `<button type="button" class="adm-btn adm-btn--ghost adm-btn--sm adm-team__more" data-more="${esc(g.id)}">${open ? "Mostrar menos" : `Mostrar todos (${staff.length})`}</button>` : ""}`
+                  : `<p class="adm-hint">${filtering ? "Nenhum funcionário corresponde." : "Ainda não há funcionários com cartão nesta empresa."}</p>`}` : ""}
+            </section>`;
+        }).join("");
       }
 
       slot.addEventListener("click", (event) => {
-        const pageBtn = event.target.closest("[data-page]");
-        if (pageBtn) {
-          if (!pageBtn.disabled) { state.page = Number(pageBtn.dataset.page); load(); }
-          return;
+        const t = event.target;
+        const adminEl = t.closest("[data-admin]");
+        if (adminEl) {
+          const [gi, ai] = adminEl.dataset.admin.split(":").map(Number);
+          return go("adminDetail", { admin: groups[gi].admins[ai] });
         }
-        const row = event.target.closest("tr[data-index]");
-        if (row) go("adminDetail", { admin: shown[Number(row.dataset.index)] });
+        const userEl = t.closest("[data-user]");
+        if (userEl) {
+          const [gi, ui] = userEl.dataset.user.split(":").map(Number);
+          return go("userDetail", { user: groups[gi].staff[ui] });
+        }
+        const add = t.closest("[data-add]");
+        if (add) {
+          const g = groups[Number(add.dataset.add)];
+          return go("adminForm", { companyId: g.platform ? undefined : g.id, platform: g.platform });
+        }
+        const company = t.closest("[data-company]");
+        if (company) return go("companyDetail", { company: groups[Number(company.dataset.company)].company });
+        const reg = t.closest("[data-register]");
+        if (reg) {
+          const g = groups[Number(reg.dataset.register)];
+          if (isSuper() && g.company && (!scopeCompany || String(scopeCompany.id) !== g.id)) setCompanyScope(g.company, { reload: false });
+          return go("register");
+        }
+        const more = t.closest("[data-more]");
+        if (more) {
+          const id = more.dataset.more;
+          if (expanded.has(id)) expanded.delete(id); else expanded.add(id);
+          renderGroups();
+        }
       });
+      slot.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-admin]")) {
+          event.preventDefault();
+          event.target.click();
+        }
+      });
+
       statsSlot.addEventListener("click", (event) => {
         const card = event.target.closest("[data-status-filter]");
         if (!card) return;
-        state.status = card.dataset.statusFilter;
+        state.status = state.status === card.dataset.statusFilter ? "" : card.dataset.statusFilter;
         root.querySelector('[data-field="status"]').value = state.status;
-        state.page = 1;
-        load();
+        renderStats();
+        renderGroups();
       });
 
-      const reload = debounce(() => { state.page = 1; load(); }, 300);
-      root.querySelector('[data-field="q"]').addEventListener("input", (e) => { state.q = e.target.value.trim(); reload(); });
+      const rerender = debounce(() => renderGroups(), 200);
+      root.querySelector('[data-field="q"]').addEventListener("input", (e) => { state.q = e.target.value.trim(); rerender(); });
       ["role", "status", "companyId"].forEach((key) => {
         const el = root.querySelector(`[data-field="${key}"]`);
-        if (el) el.addEventListener("change", (e) => { state[key] = e.target.value; state.page = 1; load(); });
+        if (el) el.addEventListener("change", (e) => { state[key] = e.target.value; renderStats(); renderGroups(); });
       });
-      root.querySelector('[data-action="new"]').addEventListener("click", () => go("adminForm", { companyId: state.companyId && state.companyId !== "platform" ? state.companyId : undefined }));
+      root.querySelector('[data-action="new"]').addEventListener("click", () =>
+        go("adminForm", { companyId: state.companyId && state.companyId !== "platform" ? state.companyId : undefined }));
 
       await load();
     }
@@ -1124,7 +1263,9 @@ const AdminOrg = (() => {
       if (ctx.signal.aborted) return;
 
       const roles = assignableRoles();
-      const initialRole = editing ? editing.role : (roles.includes("company_admin") ? "company_admin" : roles[0]);
+      const initialRole = editing ? editing.role
+        : ctx.params.platform && roles.includes("superadmin") ? "superadmin"
+        : (roles.includes("company_admin") ? "company_admin" : roles[0]);
       if (editing && !roles.includes(editing.role)) roles.unshift(editing.role);
       const initialCompany = editing ? editing.companyId
         : !isSuper() ? admin.companyId
@@ -1728,7 +1869,9 @@ const AdminOrg = (() => {
         account: renderAccount,
       },
       navParent: { companyDetail: "companies", adminForm: "admins", adminDetail: "admins" },
-      titles: { adminForm: (p) => (p.admin ? "Editar administrador" : "Novo administrador") },
+      titles: {
+        adminForm: (p) => (p.admin ? "Editar administrador" : "Novo administrador"),
+      },
       mountScope,
       onSessionStart,
       onSessionEnd,
